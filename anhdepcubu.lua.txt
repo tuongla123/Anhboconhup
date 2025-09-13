@@ -1,0 +1,189 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local VirtualUser = game:GetService("VirtualUser")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+-- ================== GUI ==================
+local gui = Instance.new("ScreenGui")
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0.45,0,0.7,0)
+frame.Position = UDim2.new(0.275,0,0.15,0)
+frame.BackgroundColor3 = Color3.fromRGB(0,0,0)
+frame.BackgroundTransparency = 0.3
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,12)
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,40)
+title.BackgroundTransparency = 1
+title.Text = "AUTO FARM MENU"
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Font = Enum.Font.SourceSansBold
+title.TextScaled = true
+title.Parent = frame
+
+-- Target label
+local targetLabel = Instance.new("TextLabel")
+targetLabel.Size = UDim2.new(0,200,0,30)
+targetLabel.Position = UDim2.new(0,20,0,60)
+targetLabel.BackgroundTransparency = 1
+targetLabel.Text = "Mục tiêu: Boss"
+targetLabel.TextColor3 = Color3.fromRGB(255,255,255)
+targetLabel.Font = Enum.Font.SourceSansBold
+targetLabel.TextScaled = true
+targetLabel.TextXAlignment = Enum.TextXAlignment.Left
+targetLabel.Parent = frame
+
+-- Change target button
+local targetTypes = {"boss","npc2"}
+local currentTargetIndex = 1
+local changeTarget = Instance.new("TextButton")
+changeTarget.Size = UDim2.new(0,120,0,30)
+changeTarget.Position = UDim2.new(0,240,0,60)
+changeTarget.BackgroundColor3 = Color3.fromRGB(50,50,50)
+changeTarget.Text = "Đổi mục tiêu"
+changeTarget.TextColor3 = Color3.fromRGB(255,255,255)
+changeTarget.Font = Enum.Font.SourceSansBold
+changeTarget.TextScaled = true
+changeTarget.Parent = frame
+Instance.new("UICorner", changeTarget).CornerRadius = UDim.new(0,8)
+
+changeTarget.MouseButton1Click:Connect(function()
+    currentTargetIndex = currentTargetIndex % #targetTypes + 1
+    targetLabel.Text = "Mục tiêu: " .. targetTypes[currentTargetIndex]:upper()
+end)
+
+-- Farm toggle button
+local farmToggle = Instance.new("TextButton")
+farmToggle.Size = UDim2.new(0,120,0,40)
+farmToggle.Position = UDim2.new(0,20,0,120)
+farmToggle.BackgroundColor3 = Color3.fromRGB(255,0,0)
+farmToggle.Text = "OFF"
+farmToggle.TextColor3 = Color3.fromRGB(255,255,255)
+farmToggle.Font = Enum.Font.SourceSansBold
+farmToggle.TextScaled = true
+farmToggle.Parent = frame
+Instance.new("UICorner", farmToggle).CornerRadius = UDim.new(0,8)
+
+-- Speed slider
+local speedLabel = Instance.new("TextLabel")
+speedLabel.Size = UDim2.new(0,150,0,30)
+speedLabel.Position = UDim2.new(0,20,0,180)
+speedLabel.BackgroundTransparency = 1
+speedLabel.Text = "Tốc độ: 30"
+speedLabel.TextColor3 = Color3.fromRGB(255,255,255)
+speedLabel.Font = Enum.Font.SourceSansBold
+speedLabel.TextScaled = true
+speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+speedLabel.Parent = frame
+
+local speedSlider = Instance.new("TextBox")
+speedSlider.Size = UDim2.new(0,80,0,30)
+speedSlider.Position = UDim2.new(0,180,0,180)
+speedSlider.Text = "30"
+speedSlider.ClearTextOnFocus = false
+speedSlider.TextColor3 = Color3.fromRGB(255,255,255)
+speedSlider.BackgroundColor3 = Color3.fromRGB(50,50,50)
+speedSlider.Font = Enum.Font.SourceSansBold
+speedSlider.TextScaled = true
+speedSlider.Parent = frame
+Instance.new("UICorner", speedSlider).CornerRadius = UDim.new(0,8)
+
+-- Radius slider
+local radiusLabel = Instance.new("TextLabel")
+radiusLabel.Size = UDim2.new(0,150,0,30)
+radiusLabel.Position = UDim2.new(0,20,0,230)
+radiusLabel.BackgroundTransparency = 1
+radiusLabel.Text = "Khoảng cách: 10"
+radiusLabel.TextColor3 = Color3.fromRGB(255,255,255)
+radiusLabel.Font = Enum.Font.SourceSansBold
+radiusLabel.TextScaled = true
+radiusLabel.TextXAlignment = Enum.TextXAlignment.Left
+radiusLabel.Parent = frame
+
+local radiusSlider = Instance.new("TextBox")
+radiusSlider.Size = UDim2.new(0,80,0,30)
+radiusSlider.Position = UDim2.new(0,180,0,230)
+radiusSlider.Text = "10"
+radiusSlider.ClearTextOnFocus = false
+radiusSlider.TextColor3 = Color3.fromRGB(255,255,255)
+radiusSlider.BackgroundColor3 = Color3.fromRGB(50,50,50)
+radiusSlider.Font = Enum.Font.SourceSansBold
+radiusSlider.TextScaled = true
+radiusSlider.Parent = frame
+Instance.new("UICorner", radiusSlider).CornerRadius = UDim.new(0,8)
+
+-- ================== FARM LOGIC ==================
+local farming = false
+local angle = 0
+local farmLoopRunning = false
+
+local function getNearestTarget()
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
+    local root = char.HumanoidRootPart
+    local nearest, dist = nil, math.huge
+    local targetType = targetTypes[currentTargetIndex]
+
+    for _, obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("Model") and obj:FindFirstChild("Humanoid") and obj:FindFirstChild("HumanoidRootPart") then
+            if obj.Humanoid.Health>0 and string.find(string.lower(obj.Name), targetType) then
+                local d = (obj.HumanoidRootPart.Position - root.Position).Magnitude
+                if d<dist then
+                    dist = d
+                    nearest = obj
+                end
+            end
+        end
+    end
+    return nearest
+end
+
+-- FARM LOOP MƯỢT MÀ
+local function farmLoop()
+    local char = player.Character
+    if not char then return end
+    local root = char:WaitForChild("HumanoidRootPart")
+    local targetType = targetTypes[currentTargetIndex]
+
+    RunService.RenderStepped:Connect(function()
+        if farming then
+            local target = getNearestTarget()
+            if target and target:FindFirstChild("HumanoidRootPart") then
+                angle = angle + math.rad(80) -- xoay cực nhanh
+                local radius = tonumber(radiusSlider.Text) or 10
+                local speed = tonumber(speedSlider.Text) or 30
+                local tPos = target.HumanoidRootPart.Position
+
+                -- di chuyển mượt theo hướng, không teleport thẳng
+                local newPos = tPos + Vector3.new(math.cos(angle)*radius,0,math.sin(angle)*radius)
+                root.CFrame = root.CFrame:Lerp(CFrame.new(newPos, tPos), 0.4) -- mượt
+
+                -- auto click liên tục
+                VirtualUser:CaptureController()
+                VirtualUser:ClickButton1(Vector2.new())
+            end
+        end
+    end)
+end
+
+farmToggle.MouseButton1Click:Connect(function()
+    farming = not farming
+    if farming then
+        farmToggle.BackgroundColor3 = Color3.fromRGB(0,255,0)
+        farmToggle.Text = "ON"
+        if not farmLoopRunning then
+            farmLoopRunning = true
+            farmLoop()
+        end
+    else
+        farmToggle.BackgroundColor3 = Color3.fromRGB(255,0,0)
+        farmToggle.Text = "OFF"
+    end
+end)
